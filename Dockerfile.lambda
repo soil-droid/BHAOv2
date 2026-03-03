@@ -1,0 +1,8 @@
+FROM public.ecr.aws/lambda/python:3.14
+COPY requirements.txt .
+RUN pip install -r requirements.txt -t /package
+COPY src /package/src
+COPY data /package/data
+COPY lambda_handler.py /package/
+WORKDIR /package
+CMD ["bash"]

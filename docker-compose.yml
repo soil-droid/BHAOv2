@@ -1,0 +1,169 @@
+version: '3.8'
+
+services:
+  # FastAPI Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bhao-app
+    ports:
+      - "8000:8000"
+    environment:
+      # Application Configuration
+      - APP_NAME=bharathealth-orchestrator
+      - APP_VERSION=1.0.0
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - LOG_LEVEL=INFO
+      
+      # API Configuration
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_PREFIX=/api/v1
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:8000
+      
+      # AWS Configuration (LocalStack)
+      - AWS_REGION=ap-south-1
+      - AWS_ACCOUNT_ID=000000000000
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      
+      # AWS Bedrock Configuration (requires real AWS credentials)
+      - BEDROCK_MODEL_ID=anthropic.claude-3-5-sonnet-20241022-v2:0
+      - BEDROCK_GUARDRAIL_ID=${BEDROCK_GUARDRAIL_ID:-}
+      - BEDROCK_GUARDRAIL_VERSION=${BEDROCK_GUARDRAIL_VERSION:-1}
+      
+      # AWS S3 Configuration (LocalStack)
+      - S3_BUCKET_AUDIO=bharathealth-audio-recordings
+      - S3_BUCKET_DOCUMENTS=bharathealth-clinical-documents
+      - S3_BUCKET_PRIOR_AUTH=bharathealth-prior-auth
+      
+      # AWS DynamoDB Configuration (LocalStack)
+      - DYNAMODB_WORKFLOW_TABLE=bharathealth-workflow-states
+      - DYNAMODB_SESSION_TABLE=bharathealth-abdm-sessions
+      
+      # Database Configuration
+      - DATABASE_URL=postgresql://bhao_user:bhao_password@postgres:5432/bharathealth
+      
+      # Security Configuration
+      - SECRET_KEY=dev-secret-key-change-in-production
+      - ADMIN_API_KEY=dev-admin-key-12345
+      - ENCRYPTION_KEY=dev-encryption-key-base64-encoded
+      
+      # ABDM Configuration (Mock)
+      - ABDM_BASE_URL=https://dev.abdm.gov.in
+      - ABDM_CLIENT_ID=mock-client-id
+      - ABDM_CLIENT_SECRET=mock-client-secret
+      - ABDM_MILESTONE=M3
+      
+      # Language Configuration
+      - DEFAULT_LANGUAGE=en-IN
+      - SUPPORTED_LANGUAGES=hi-IN,mr-IN,ta-IN,te-IN,bn-IN,en-IN
+      
+      # Feature Flags
+      - ENABLE_BEDROCK_GUARDRAILS=true
+      - ENABLE_MULTI_LANGUAGE=true
+      - ENABLE_PRIOR_AUTH=true
+      - ENABLE_AUDIT_LOGGING=true
+      
+      # Testing Configuration
+      - MOCK_ABDM_SERVICES=true
+      - MOCK_AWS_SERVICES=false
+    
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+    
+    depends_on:
+      - postgres
+      - localstack
+    
+    networks:
+      - bhao-network
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: bhao-postgres
+    environment:
+      - POSTGRES_USER=bhao_user
+      - POSTGRES_PASSWORD=bhao_password
+      - POSTGRES_DB=bharathealth
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - bhao-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bhao_user -d bharathealth"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # LocalStack - AWS Services Emulation
+  localstack:
+    image: localstack/localstack:latest
+    container_name: bhao-localstack
+    ports:
+      - "4566:4566"  # LocalStack Gateway
+      - "4510-4559:4510-4559"  # External services port range
+    environment:
+      - SERVICES=s3,dynamodb,cloudwatch,kms,sts
+      - DEBUG=1
+      - DATA_DIR=/tmp/localstack/data
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - AWS_DEFAULT_REGION=ap-south-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+    volumes:
+      - localstack_data:/tmp/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./infrastructure/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh
+    networks:
+      - bhao-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis (Optional - for caching and task queue)
+  redis:
+    image: redis:7-alpine
+    container_name: bhao-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - bhao-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: redis-server --appendonly yes
+
+volumes:
+  postgres_data:
+    driver: local
+  localstack_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  bhao-network:
+    driver: bridge

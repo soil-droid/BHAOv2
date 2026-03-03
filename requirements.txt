@@ -1,0 +1,61 @@
+# Core Framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+
+# AWS Lambda Integration
+mangum==0.17.0
+
+# AWS SDK
+boto3==1.34.34
+botocore==1.34.34
+aioboto3==12.3.0
+
+# AWS Services
+aws-lambda-powertools==2.31.0
+
+# Database
+psycopg2-binary==2.9.9
+asyncpg==0.29.0
+sqlalchemy==2.0.25
+alembic==1.13.1
+
+# NoSQL
+aiobotocore==2.11.2
+
+# HTTP Client
+httpx==0.26.0
+aiohttp==3.9.1
+
+# Data Validation
+email-validator==2.1.0
+phonenumbers==8.13.27
+
+# Cryptography
+cryptography==42.0.0
+
+# Utilities
+python-dotenv==1.0.0
+python-multipart==0.0.6
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Logging & Monitoring
+structlog==24.1.0
+python-json-logger==2.0.7
+
+# Date/Time
+python-dateutil==2.8.2
+pytz==2023.3
+
+# FHIR
+fhir.resources==7.1.0
+
+# Language Processing
+langdetect==1.0.9
+
+# Task Queue (optional)
+celery==5.3.4
+redis==5.0.1
+mangum==0.17.0
